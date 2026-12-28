@@ -1,0 +1,7 @@
+(executable
+ (name main)
+ (public_name hft)
+ (modules main)
+ (libraries hft core core_unix async ppx_jane)
+ (preprocess
+  (pps ppx_jane)))
