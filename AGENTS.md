@@ -10,22 +10,28 @@ An OCaml **research simulator** for a single-venue HFT market-making strategy, p
 
 ## Toolchain
 
-The OCaml toolchain is installed locally under `~/development/`; it is not on `PATH` by default.
+The OCaml toolchain is installed **inside the repository** under `.toolchain/` (gitignored, ~1.5 GB); it is not on `PATH` by default. Local machine-specific environment variables live in a gitignored top-level `.env` generated during setup; do not use or modify `.envrc`.
 
 ```bash
-source scripts/env.sh   # OPAMROOT=~/development/opam; puts opam + switch hft on PATH
+./scripts/bootstrap.sh   # installs missing toolchain + dev deps into .toolchain/ and writes .env; idempotent
+source scripts/env.sh    # loads .env; puts opam + switch hft on PATH
 ```
 
-- opam: `~/development/bin/opam` (2.6.1)
-- opam root: `~/development/opam`, switch `hft`
+- opam: `.toolchain/bin/opam` (2.6.1)
+- opam root: `.toolchain/opam`, switch `hft`
+- cache: `.toolchain/cache` (stored in `.env` as `XDG_CACHE_HOME`)
+- local env file: `.env` (gitignored), containing `OPAMROOT`, `OPAMROOTISOK`, `XDG_CACHE_HOME`, `HFT_TOOLCHAIN_BIN`, `HFT_SWITCH_BIN` with absolute paths
 - OCaml 5.2.1; Core v0.17.2, Async v0.17.0, ppx_jane v0.17.0, Dune 3.25.0
-- `scripts/env.sh` is the single source of truth for environment setup.
+- `scripts/bootstrap.sh` downloads opam if missing, initializes `.toolchain/opam`, creates switch `hft` if missing, installs/ensures `dune core async ppx_jane`, and writes/refreshes `.env` (run it again after moving the repo).
+- `scripts/env.sh` loads `.env` (errors with instructions if missing) and idempotently prepends the toolchain binary dirs to `PATH`.
+- Do not commit `.env`, `.toolchain/`, or `_build/`; all are gitignored.
 
-If `dune` or `ocaml` is missing, source `scripts/env.sh` before troubleshooting anything else.
+If `dune` or `ocaml` is missing, run `./scripts/bootstrap.sh`, then `source scripts/env.sh`, before troubleshooting anything else. If `.env` is missing, re-run `./scripts/bootstrap.sh` to regenerate it. Do not move the toolchain outside the repository or install system packages.
 
 ## Common commands
 
 ```bash
+./scripts/bootstrap.sh          # only needed if .toolchain/ is missing/incomplete
 source scripts/env.sh
 
 dune build                      # build library + CLI
@@ -63,7 +69,9 @@ Do not edit anything under `_build/`. Run tests after changes, especially for or
 | `bin/main.ml` | Core.Command/Async CLI: `backtest`, `monte-carlo`, `latency-sweep`, `capital`, `paper`. |
 | `bin/dune` | Executable `main` with public name `hft`; `(modules main)` is required for preprocessing. |
 | `README.md` | User-facing documentation, formulas, assumptions, results, sources. |
-| `scripts/env.sh` | Project-local toolchain environment. |
+| `scripts/env.sh` | Loads the gitignored `.env` and activates the project-local toolchain (`OPAMROOT`, `PATH`, local cache). |
+| `scripts/bootstrap.sh` | Idempotently installs missing opam/OCaml/switch/dev deps into `.toolchain/` and writes/refreshes `.env`. |
+| `.gitignore` | Ignores `.toolchain/`, generated `.env`, and build/editor artifacts. |
 
 Dependency direction is roughly: `rng`/`types`/`config` → `book`/`risk`/`strategy` → `engine` → `backtest`/`analysis`; `capital` is independent; `report` depends on metrics/analysis/capital; `bin/main.ml` wires everything.
 
@@ -145,4 +153,6 @@ Do **not** tune synthetic defaults just to make results look better. If defaults
 - Do not silently add a dependency on external data or network services.
 - Preserve synthetic-result caveats in CLI reports and README; single-run and Monte Carlo results are not evidence of real profitability.
 - Do not commit or print secrets if any are introduced by the user; check `git status` before assuming files are yours.
-- If blocked by the local environment, report the exact failing command and error rather than installing system packages; the project is designed to work with the local `~/development` toolchain.
+- Never commit `.env` (generated, gitignored) or put project setup into `.envrc`; keep environment generation in `scripts/bootstrap.sh` and loading in `scripts/env.sh`.
+- If blocked by the local environment, report the exact failing command and error rather than installing system packages; the project is designed to work with the gitignored, project-local `.toolchain/` installed by `scripts/bootstrap.sh`.
+- When adding a new OCaml dependency, update both `scripts/bootstrap.sh` (the `opam install` package list) and `dune-project` / relevant `dune` files, and mention it in `README.md`/`AGENTS.md` if it affects setup. Keep dependencies minimal.
